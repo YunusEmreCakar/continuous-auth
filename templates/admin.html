@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Admin Paneli{% endblock %}
+{% block content %}
+<div class="dashboard">
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="logo-sm">🔐 Admin Paneli</span>
+    </div>
+    <div class="topbar-right">
+      <a href="/admin/logout" class="btn btn-ghost">Çıkış</a>
+      <a href="/" class="btn btn-ghost">Ana Sayfa</a>
+    </div>
+  </header>
+
+  <main style="padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:24px">
+
+    <!-- Kullanıcı Ekle -->
+    <section class="panel">
+      <h2>➕ Yeni Kullanıcı Ekle</h2>
+      <div class="video-wrap">
+        <video id="admin-video" autoplay playsinline muted></video>
+        <canvas id="admin-canvas" style="display:none"></canvas>
+      </div>
+      <div class="form-group" style="margin-top:12px">
+        <label>Kullanıcı Adı</label>
+        <input type="text" id="new-username" placeholder="kullanıcı adı"/>
+      </div>
+      <button class="btn btn-primary" onclick="addUser()">➕ Kullanıcı Ekle</button>
+      <div class="msg" id="add-msg"></div>
+    </section>
+
+    <!-- Kullanıcı Listesi -->
+    <section class="panel">
+      <h2>👥 Kayıtlı Kullanıcılar ({{ users|length }})</h2>
+      <div class="log-table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Kullanıcı Adı</th>
+              <th>Kayıt Tarihi</th>
+              <th>İşlem</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for user in users %}
+            <tr>
+              <td>{{ user.id }}</td>
+              <td>{{ user.username }}</td>
+              <td style="font-size:12px">{{ user.created }}</td>
+              <td>
+                <button class="btn btn-ghost" style="width:auto;padding:4px 10px;font-size:12px;color:var(--danger);border-color:var(--danger)"
+                        onclick="deleteUser({{ user.id }}, '{{ user.username }}')">
+                  Sil
+                </button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty-row">Kayıtlı kullanıcı yok</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tüm Loglar -->
+    <section class="panel" style="grid-column:1/-1">
+      <h2>📋 Tüm Doğrulama Logları</h2>
+      <div class="log-table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>Kullanıcı</th>
+              <th>Sonuç</th>
+              <th>Not</th>
+              <th>Zaman</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for log in logs %}
+            <tr class="{{ 'row-ok' if log.success else 'row-fail' }}">
+              <td>{{ log.username }}</td>
+              <td>{{ '✓ Başarılı' if log.success else '✗ Başarısız' }}</td>
+              <td>{{ log.note }}</td>
+              <td style="font-size:12px">{{ log.timestamp }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty-row">Log yok</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/camera.js') }}"></script>
+<script>
+startCamera('admin-video', null);
+
+async function addUser() {
+  const username = document.getElementById('new-username').value.trim();
+  const msgEl = document.getElementById('add-msg');
+  if (!username) { showMsg(msgEl, 'Kullanıcı adı girin.', 'error'); return; }
+
+  showMsg(msgEl, 'Ekleniyor…', 'info');
+  const frame = captureFrame('admin-video', 'admin-canvas');
+
+  const res = await fetch('/admin/add_user', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ username, frame })
+  });
+  const data = await res.json();
+
+  if (data.success) {
+    showMsg(msgEl, '✓ Kullanıcı eklendi! Sayfa yenileniyor…', 'success');
+    setTimeout(() => location.reload(), 1500);
+  } else {
+    showMsg(msgEl, '✗ ' + data.error, 'error');
+  }
+}
+
+async function deleteUser(id, username) {
+  if (!confirm(`"${username}" kullanıcısını silmek istediğinize emin misiniz?`)) return;
+  const res = await fetch(`/admin/delete_user/${id}`, { method: 'POST' });
+  const data = await res.json();
+  if (data.success) location.reload();
+}
+
+function showMsg(el, text, type) {
+  el.textContent = text;
+  el.className = 'msg ' + type;
+}
+</script>
+{% endblock %}

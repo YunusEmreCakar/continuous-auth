@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Panel — {{ username }}{% endblock %}
+
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+
+  <!-- ── Üst bar ── -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="logo-sm">&#128065; ContinuousAuth</span>
+    </div>
+    <div class="topbar-center">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">Bağlanıyor…</span>
+    </div>
+    <div class="topbar-right">
+      <span class="username-badge">{{ username }}</span>
+      <a href="/logout" class="btn btn-ghost">Çıkış</a>
+    </div>
+  </header>
+
+  <!-- ── İçerik alanı ── -->
+  <main class="dash-main">
+
+    <!-- Sol panel: kamera + ayarlar -->
+    <section class="panel panel-left">
+      <h2>&#128247; Kamera İzleme</h2>
+
+      <div class="video-wrap">
+        <video id="dash-video" autoplay playsinline muted></video>
+        <canvas id="dash-canvas" style="display:none"></canvas>
+        <!-- Doğrulama overlay -->
+        <div class="verify-overlay hidden" id="verify-overlay">
+          <div class="verify-box">
+            <div class="verify-icon">&#128065;</div>
+            <p id="verify-msg">Kimliğinizi doğrulayın</p>
+            <div class="countdown-ring">
+              <svg viewBox="0 0 64 64" width="64" height="64">
+                <circle cx="32" cy="32" r="28" fill="none" stroke="#333" stroke-width="4"/>
+                <circle id="countdown-circle" cx="32" cy="32" r="28"
+                        fill="none" stroke="#4f8ef7" stroke-width="4"
+                        stroke-dasharray="176" stroke-dashoffset="0"
+                        stroke-linecap="round"
+                        transform="rotate(-90 32 32)"/>
+              </svg>
+              <span id="countdown-num">15</span>
+            </div>
+            <button class="btn btn-primary" onclick="sendVerify()">&#128065; Doğrula</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ayarlar -->
+      <div class="settings-box">
+        <h3>&#9881; İzleme Ayarları</h3>
+        <div class="setting-row">
+          <label>Mod</label>
+          <select id="mode-select">
+            <option value="fixed">Sabit aralık</option>
+            <option value="random">Rastgele aralık</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label>Aralık (saniye)</label>
+          <input type="number" id="interval-input" value="60" min="10" max="3600"/>
+        </div>
+        <button class="btn btn-secondary" onclick="applySettings()">Uygula</button>
+      </div>
+    </section>
+
+    <!-- Sağ panel: log ve istatistik -->
+    <section class="panel panel-right">
+      <h2>&#128203; Doğrulama Logları</h2>
+
+      <!-- İstatistik kartları -->
+      <div class="stat-cards" id="stat-cards">
+        <div class="stat-card">
+          <span class="stat-num" id="stat-total">—</span>
+          <span class="stat-label">Toplam kontrol</span>
+        </div>
+        <div class="stat-card success">
+          <span class="stat-num" id="stat-ok">—</span>
+          <span class="stat-label">Başarılı</span>
+        </div>
+        <div class="stat-card fail">
+          <span class="stat-num" id="stat-fail">—</span>
+          <span class="stat-label">Başarısız</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-num" id="stat-rate">—</span>
+          <span class="stat-label">Başarı oranı</span>
+        </div>
+      </div>
+
+      <!-- Canlı log tablosu -->
+      <div class="log-table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>Zaman</th>
+              <th>Sonuç</th>
+              <th>Not</th>
+            </tr>
+          </thead>
+          <tbody id="log-body">
+            {% for log in logs %}
+            <tr class="{{ 'row-ok' if log.success else 'row-fail' }}">
+              <td>{{ log.timestamp }}</td>
+              <td>{{ '✓ Başarılı' if log.success else '✗ Başarısız' }}</td>
+              <td>{{ log.note }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty-row">Henüz log yok</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Güvenlik uyarı banner -->
+<div class="alert-banner hidden" id="alert-banner">
+  <span id="alert-text">⚠️ Kimlik doğrulama başarısız!</span>
+  <button onclick="dismissAlert()">✕</button>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/camera.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

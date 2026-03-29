@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Admin Girişi{% endblock %}
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="logo-area">
+      <div class="logo-icon">🔐</div>
+      <h1>Admin Paneli</h1>
+      <p class="subtitle">Yönetici girişi gereklidir</p>
+    </div>
+    {% if error %}
+    <div class="msg error">✗ {{ error }}</div>
+    {% endif %}
+    <form method="POST" action="/admin">
+      <div class="form-group">
+        <label>Admin Şifresi</label>
+        <input type="password" name="password" placeholder="şifre" autofocus/>
+      </div>
+      <button type="submit" class="btn btn-primary" style="margin-top:8px">Giriş Yap</button>
+    </form>
+    <div style="margin-top:16px;text-align:center">
+      <a href="/" style="color:var(--text-muted);font-size:13px">← Ana sayfaya dön</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

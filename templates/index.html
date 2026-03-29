@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Giriş — ContinuousAuth{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card">
+    <div class="logo-area">
+      <div class="logo-icon">&#128065;</div>
+      <h1>ContinuousAuth</h1>
+      <p class="subtitle">Yüz tanıma ile sürekli kimlik doğrulama</p>
+    </div>
+
+    <!-- Sekme başlıkları -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('login')">Giriş Yap</button>
+      
+    </div>
+
+    <!-- GİRİŞ FORMU -->
+    <div id="tab-login" class="tab-content active">
+      <div class="video-wrap">
+        <video id="login-video" autoplay playsinline muted></video>
+        <div class="video-overlay" id="login-overlay">
+          <span>Kamera başlatılıyor…</span>
+        </div>
+        <canvas id="login-canvas" style="display:none"></canvas>
+      </div>
+
+      <div class="form-group">
+        <label>Kullanıcı Adı</label>
+        <input type="text" id="login-username" placeholder="kullanıcı adınız" autocomplete="off"/>
+      </div>
+
+      <button class="btn btn-primary" id="btn-login" onclick="doLogin()">
+        &#128065; Yüzümle Giriş Yap
+      </button>
+      <div class="msg" id="login-msg"></div>
+    </div>
+
+    
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/camera.js') }}"></script>
+<script>
+  // Kameraları başlat
+  startCamera('login-video', 'login-overlay');
+  startCamera('reg-video', 'reg-overlay');
+
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.querySelector(`.tab[onclick="switchTab('${tab}')"]`).classList.add('active');
+    document.getElementById('tab-' + tab).classList.add('active');
+  }
+
+  async function captureFrame(videoId, canvasId) {
+    const video = document.getElementById(videoId);
+    const canvas = document.getElementById(canvasId);
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    return canvas.toDataURL('image/jpeg', 0.8);
+  }
+
+  async function doLogin() {
+    const username = document.getElementById('login-username').value.trim();
+    const msgEl = document.getElementById('login-msg');
+    if (!username) { showMsg(msgEl, 'Kullanıcı adı girin.', 'error'); return; }
+
+    showMsg(msgEl, 'Doğrulanıyor…', 'info');
+    const frame = await captureFrame('login-video', 'login-canvas');
+
+    const res = await fetch('/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ username, frame })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      showMsg(msgEl, '✓ Giriş başarılı! Yönlendiriliyorsunuz…', 'success');
+      setTimeout(() => { window.location.href = '/dashboard'; }, 1200);
+    } else {
+      showMsg(msgEl, '✗ ' + data.error, 'error');
+    }
+  }
+
+  async function doRegister() {
+    const username = document.getElementById('reg-username').value.trim();
+    const msgEl = document.getElementById('reg-msg');
+    if (!username) { showMsg(msgEl, 'Kullanıcı adı girin.', 'error'); return; }
+
+    showMsg(msgEl, 'Kaydediliyor…', 'info');
+    const frame = await captureFrame('reg-video', 'reg-canvas');
+
+    const res = await fetch('/register', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ username, frame })
+    });
+    const data = await res.json();
+
+    if (data.success) {
+      showMsg(msgEl, '✓ Kayıt başarılı! Şimdi giriş yapabilirsiniz.', 'success');
+      document.getElementById('reg-username').value = '';
+      setTimeout(() => switchTab('login'), 2000);
+    } else {
+      showMsg(msgEl, '✗ ' + data.error, 'error');
+    }
+  }
+
+  function showMsg(el, text, type) {
+    el.textContent = text;
+    el.className = 'msg ' + type;
+  }
+</script>
+{% endblock %}
